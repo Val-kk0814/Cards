@@ -3,12 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Durak">
+<meta name="apple-mobile-web-app-title" content="Card Table">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#083b2c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Durak</title>
+<title>Card Table</title>
 <style>
 :root{--felt:#116a4c;--deep:#062b20;--ivory:#fbf7ec;--ink:#1d1a16;--red:#c0392b;--gold:#f0c35a;--line:#ffffff26}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -36,7 +36,7 @@ input{width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--line);
 .card.back{background:repeating-linear-gradient(45deg,#1e3f8a 0 5px,#2d57b5 5px 10px);border:3px solid var(--ivory)}
 .back .tl,.back .c{display:none}.sm{--w:40px}.mid{--w:58px}
 /* top */
-#top{display:flex;justify-content:space-around;align-items:flex-start;padding:10px 6px 0;gap:6px}
+#top{display:flex;justify-content:space-around;align-items:flex-start;padding:10px 6px 0 50px;gap:6px}
 .opp{text-align:center;font-size:13px;min-width:70px;opacity:.9}.opp.out{opacity:.4}
 .opp .cw{position:relative;display:inline-block}
 .cnt{position:absolute;right:-8px;bottom:-6px;background:var(--gold);color:#2a2008;border-radius:10px;padding:0 6px;font-size:12px;font-weight:700}
@@ -51,8 +51,8 @@ input{width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--line);
 #st{font-size:15px;font-weight:600}#msg{font-size:12px;opacity:.65;min-height:16px}
 #btns{display:flex;gap:10px;justify-content:center;margin-top:6px}#btns .b{width:auto;min-width:130px;margin:0}
 #hand{display:flex;overflow-x:auto;padding:22px 14px 14px;-webkit-overflow-scrolling:touch}
-#hand .card{--w:66px;margin-left:-20px;cursor:pointer}
-#hand>:first-child{margin-left:auto}#hand>:last-child{margin-right:auto}
+#hand .card{--w:66px;margin-left:calc(var(--w)*-.3);cursor:pointer}
+#hand>.card:first-child{margin-left:auto}#hand>.card:last-child{margin-right:auto}
 #hand .card.dim{filter:brightness(.62)}
 #hand .card.sel{transform:translateY(-16px);outline:3px solid var(--gold)}
 #hand .card:not(.dim):not(.sel){transform:translateY(-4px)}
@@ -62,7 +62,13 @@ input{width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--line);
 .tc{text-align:center;font-size:12px}.bd{width:46px;height:42px;border-radius:10px;border:1.5px solid var(--line);background:#ffffff14;color:#fff;font-weight:700}.bd:active{background:var(--gold);color:#2a2008}
 .chips{display:flex;gap:8px;margin-top:16px}.chip{flex:1;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:none;color:#fff;font-weight:600}.chip.on{background:var(--gold);color:#2a2008;border-color:var(--gold)}
 .sc{width:100%;max-width:420px;border-collapse:collapse;font-size:14px;margin:12px 0}.sc td,.sc th{padding:6px 4px;border-bottom:1px solid var(--line)}
-@media(min-width:700px){#hand .card{--w:92px;margin-left:-26px}.mid{--w:84px}.pair{width:calc(84px + 18px);height:calc(84px*1.4 + 18px)}.pair .cov{left:18px;top:18px}.sm{--w:54px}#top{padding-top:16px}}
+@media(min-width:700px){#hand .card{--w:92px}.mid{--w:84px}.pair{width:calc(84px + 18px);height:calc(84px*1.4 + 18px)}.pair .cov{left:18px;top:18px}.sm{--w:54px}#top{padding-top:16px}}
+.lg #hand .card{--w:84px}@media(min-width:700px){.lg #hand .card{--w:116px}}
+.mbtn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);z-index:8;width:38px;height:38px;border-radius:10px;border:1.5px solid var(--line);background:#0006;color:#fff;font-size:20px;padding:0}
+.scrim{position:fixed;inset:0;background:#0007;z-index:11}
+.side{position:fixed;top:0;bottom:0;left:0;width:min(300px,84vw);background:#0a2b21;z-index:12;padding:calc(env(safe-area-inset-top) + 14px) 16px 16px;overflow:auto;box-shadow:4px 0 20px #0009}
+.side.anim{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(-100%)}}
+.side h3{font:700 22px Georgia,serif;margin:0 0 8px}.side .b{margin-top:8px;padding:11px 14px}.side .q{border-color:#c0392b;color:#ff9c8f}.rl{font-size:13px;opacity:.85;margin:8px 0 0}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -71,9 +77,10 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&'
 const SU={S:'♠',H:'♥',D:'♦',C:'♣'},RK={11:'J',12:'Q',13:'K',14:'A'};
 const rk=c=>parseInt(c),su=c=>c.slice(-1),beats=(d,a,ts)=>su(d)==su(a)?rk(d)>rk(a):su(d)==ts;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}}
-let showSc=false,G=null,peer=null,conn=null,view=null,sel=null,isHost=false,code='',err='',tmr=null,myName=ls('durakName')||'';
+let showSc=false,menuOpen=false,menuFresh=false,showRules=false,big=false,confirm_=null,G=null,peer=null,conn=null,view=null,sel=null,isHost=false,code='',err='',tmr=null,myName=ls('durakName')||'';
 const ID=c=>'durak-'+c,link=()=>location.origin+location.pathname+'#'+code;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const BOTS=['Ace McGee','Lady Luck','Baba Yaga','Misha Bear','Jack Knave','Queenie','Big Deuce','Sly Fox','Joker Ivan','Boris Bluff','Dasha Deal','Nil Nelly'];
 const isBot=p=>p.bot||(!p.host&&!p.conn);
 
 /* ---------- HOST: game engine ---------- */
@@ -133,13 +140,14 @@ function viewFor(i){const P=G.players;
   if(G.game=='spades')return viewSp(i);
   const me=P[i],un=open_();
   return{ph:'game',g:'durak',me:i,ts:G.ts,trump:G.deck.length?G.trump:null,deck:G.deck.length,att:G.att,def:G.def,taking:G.taking,table:G.table,msg:G.msg,over:G.over,loser:G.loser,
-    players:P.map(p=>({n:p.n,c:p.hand.length,out:p.out})),hand:sortHand(me.hand),legal:G.over?[]:legal(i),
+    players:P.map(p=>({n:p.n,c:p.hand.length,out:p.out,bot:!!p.bot,on:!!(p.host||p.bot||p.conn)})),hand:sortHand(me.hand),legal:G.over?[]:legal(i),
     canTake:!G.over&&i==G.def&&!G.taking&&un>0,canDone:!G.over&&!me.out&&i!=G.def&&G.table.length>0&&(G.taking||!un)}}
 function push(){
   G.players.forEach((p,i)=>{if(p.conn&&p.conn.open)p.conn.send({t:'v',v:viewFor(i)})});
   view=viewFor(0);view.me=0;sel=null;render();
   clearTimeout(tmr);if(G.ph=='game'&&!G.over)tmr=setTimeout(botTick,1000)}
 function hostMsg(c,m){
+  if(!G)return;
   if(m.t=='join'){
     let p=G.players.find(p=>G.ph=='game'&&!p.conn&&!p.bot&&!p.host&&p.n==m.n);
     if(!p){if(G.ph!='lobby'||G.players.length>=4){c.send({t:'err',m:G.ph=='lobby'?'This game is full (4 players max)':'This game has already started'});return}
@@ -177,7 +185,7 @@ function scoreSp(){const row=[];
   if(Math.max(...G.sc)>=500&&G.sc[0]!=G.sc[1]){G.over=true;G.win=G.sc[0]>G.sc[1]?0:1}else dealSp();
   const f=x=>(x>=0?'+':'')+x;G.msg='Hand scored. Team 1 '+f(row[0].d)+', Team 2 '+f(row[1].d)}
 function viewSp(i){const P=G.players,k=c=>'SHCD'.indexOf(su(c))*20+rk(c),hid=G.phase=='bid'&&!G.seen[i]&&elig(i)&&!G.over;
-  return{ph:'game',g:'spades',hid,me:i,players:P.map((p,j)=>({n:p.n,bid:G.bids[j],bl:G.blind[j],tk:G.tk[j],c:p.hand.length})),hand:hid?[]:P[i].hand.slice().sort((a,b)=>k(a)-k(b)),
+  return{ph:'game',g:'spades',hid,me:i,players:P.map((p,j)=>({n:p.n,bid:G.bids[j],bl:G.blind[j],tk:G.tk[j],c:p.hand.length,bot:!!p.bot,on:!!(p.host||p.bot||p.conn)})),hand:hid?[]:P[i].hand.slice().sort((a,b)=>k(a)-k(b)),
     legal:legalSp(i),turn:G.turn,phase:G.phase,trick:G.trick,broken:G.broken,sc:G.sc,bags:G.bags,hist:G.hist,over:G.over,win:G.win,msg:G.msg}}
 function spBot(s){if(G.turn!=s)return null;const h=G.players[s].hand;
   if(G.phase=='bid'){const sp=h.filter(c=>su(c)=='S').length;
@@ -193,22 +201,27 @@ function host(){readName();code=rc();peer&&peer.destroy();peer=new Peer(ID(code)
   peer.on('error',e=>{if(e.type=='unavailable-id')host();else{err='Connection problem ('+e.type+')';render()}});
   peer.on('open',()=>{isHost=true;err='';G={ph:'lobby',game:'durak',players:[{n:myName,host:true}]};push()});
   peer.on('connection',c=>{c.on('data',m=>hostMsg(c,m));
-    c.on('close',()=>{const p=G.players.find(p=>p.conn===c);if(!p)return;p.conn=null;if(G.ph=='lobby')G.players=G.players.filter(x=>x!==p);push()})})}
+    c.on('close',()=>{if(!G)return;const p=G.players.find(p=>p.conn===c);if(!p)return;p.conn=null;if(G.ph=='lobby')G.players=G.players.filter(x=>x!==p);push()})})}
 
 /* ---------- CLIENT ---------- */
-function join(){readName();code=location.hash.slice(1).toUpperCase();peer&&peer.destroy();err='';peer=new Peer();
+function join(){readName();code=location.hash.slice(1).toUpperCase();conn=null;peer&&peer.destroy();err='';peer=new Peer();
   peer.on('error',e=>{err=e.type=='peer-unavailable'?'Game not found. Ask the host for a fresh link.':'Connection problem ('+e.type+')';render()});
-  peer.on('open',()=>{conn=peer.connect(ID(code),{reliable:true});
-    conn.on('open',()=>conn.send({t:'join',n:myName}));
-    conn.on('data',m=>{if(m.t=='v'){view=m.v;err='';sel=null}else if(m.t=='err')err=m.m;render()});
-    conn.on('close',()=>{err='Lost connection to the host';render()})})}
+  peer.on('open',()=>{const c=conn=peer.connect(ID(code),{reliable:true});
+    c.on('open',()=>c.send({t:'join',n:myName}));
+    c.on('data',m=>{if(m.t=='end')return leave('The host ended the game');if(m.t=='v'){view=m.v;err='';sel=null}else if(m.t=='err')err=m.m;render()});
+    c.on('close',()=>{if(conn===c){err='Lost connection to the host';render()}})})}
+function leave(msg){clearTimeout(tmr);
+  if(isHost&&G)G.players.forEach(p=>{try{p.conn&&p.conn.open&&p.conn.send({t:'end'})}catch(e){}});
+  const pr=peer,cn=conn;setTimeout(()=>{try{cn&&cn.close()}catch(e){}try{pr&&pr.destroy()}catch(e){}},300);
+  G=null;peer=conn=view=null;isHost=false;sel=null;code='';menuOpen=false;showSc=false;showRules=false;confirm_=null;err=msg||'';
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()}
 function send(a){sel=null;if(isHost){act(0,a);push()}else if(conn&&conn.open)conn.send({t:'a',a})}
 
 /* ---------- UI ---------- */
 function cardH(c,cls='',attr=''){const s=SU[su(c)],r=RK[rk(c)]||rk(c);return`<div class="card ${'HD'.includes(su(c))?'r':''} ${cls}" ${attr}><span class="tl">${r}<br>${s}</span><span class="c">${s}</span></div>`}
 function toast(t){const d=document.createElement('div');d.id='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 function home(){const c=location.hash.slice(1).toUpperCase();
-  return`<div class="home"><h1>Durak</h1><p>The Russian card game where nobody wants to be last. 2 to 4 players.</p>
+  return`<div class="home"><h1>Card Table</h1><p>Play Durak or Spades with friends. Create a game, then send them the link.</p>
   <input id="nm" placeholder="Your name" maxlength="12" autocomplete="off" value="${esc(myName)}">
   ${c?`<button class="b pri" data-a="join">Join game ${esc(c)}</button><button class="b" data-a="host">Host a new game instead</button>`:`<button class="b pri" data-a="host">Create game</button>`}</div>`}
 function lobby(){const v=view,h=v.me==0&&isHost,sp=v.g=='spades',k=v.players.length;
@@ -249,9 +262,20 @@ function gameS(){const v=view,P=v.players,me=v.me,mine=me%2,opp=[];for(let k=1;k
   <div id="hand">${v.hid?Array(13).fill(0).map(()=>cardH('6S','back')).join(''):v.hand.map(c=>cardH(c,v.legal.includes(c)?'':'dim',`data-a="card" data-c="${c}"`)).join('')}</div>
   ${showSc&&!v.over?`<div class="over" data-a="sc"><h2>Scoreboard</h2>${board}<p style="opacity:.7">Tap anywhere to close</p></div>`:''}
   ${v.over?`<div class="over"><h2>${v.win==mine?'Your team wins!':'The other team wins'}</h2>${board}${me==0&&isHost?'<button class="b pri" data-a="again">Play again</button>':'<p>Waiting for the host…</p>'}</div>`:''}`}
+function menu(){const v=view,h=isHost&&v.me==0,sp=v.g=='spades';
+  const rules=sp?'Partners bid how many tricks they will win (Nil means none). Spades are trump, you must follow suit, and spades cannot be led until broken. Making your bid scores 10 points per trick, plus 1 per extra trick (a bag). Missing it loses 10 per bid trick. Ten bags cost 100. Nil is worth 100 and blind nil 200 (only when your team trails by 100 or more). First team to 500 wins.'
+   :'Do not be the last player holding cards. The attacker plays a card and the defender must beat it with a higher card of the same suit, or any trump. Others can add cards that match a rank already on the table. If the defender cannot beat a card, they take the table. After each round everyone refills to 6 cards.';
+  return`<div class="scrim" data-a="menu"></div><aside class="side ${menuFresh?'anim':''}"><h3>Menu</h3>
+  ${v.players.map(p=>`<div class="seat"><span><span class="dot ${p.on?'':'off'}"></span>${esc(p.n)}${p.bot?' (bot)':''}</span></div>`).join('')}
+  <button class="b" data-a="copy">Copy invite link</button>
+  ${v.ph=='game'&&sp?'<button class="b" data-a="sc2">Scoreboard</button>':''}
+  <button class="b" data-a="rules">${showRules?'Hide rules':'How to play'}</button>${showRules?`<p class="rl">${rules}</p>`:''}
+  <button class="b" data-a="size">Card size: ${big?'Large':'Normal'}</button>
+  ${h&&v.ph=='game'?`<button class="b" data-a="tolobby">${confirm_=='lobby'?'Tap again to confirm':'Back to lobby'}</button>`:''}
+  <button class="b q" data-a="quit">${confirm_=='quit'?'Tap again to quit':'Quit game'}</button></aside>`}
 function render(){const hs=($('#hand')||{}).scrollLeft||0;
   const body=!view?home():view.ph=='lobby'?lobby():game();
-  $('#app').innerHTML=(err?`<div class="err">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body;
+  $('#app').innerHTML=(err?`<div class="err">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body+(view?'<button class="mbtn" data-a="menu" aria-label="Menu">☰</button>':'')+(menuOpen&&view?menu():'');menuFresh=false;
   const h=$('#hand');if(h)h.scrollLeft=hs}
 function pick(c){const v=view;if(!v.legal.includes(c))return;
   if(v.g=='spades')return send({t:'play',c});
@@ -263,9 +287,16 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
   else if(a=='card')pick(t.dataset.c);
   else if(a=='tgt'){const i=+t.dataset.i;if(sel&&view.table[i]&&!view.table[i].d&&beats(sel,view.table[i].a,view.ts))send({t:'def',i,c:sel})}
   else if(a=='gm'){G.game=t.dataset.g;push()}else if(a=='bid')send({t:'bid',n:+t.dataset.n,blind:!!t.dataset.b});else if(a=='look')send({t:'look'});else if(a=='sc'){showSc=!showSc;render()}
+  else if(a=='menu'){menuOpen=!menuOpen;menuFresh=menuOpen;confirm_=null;render()}
+  else if(a=='copy'){navigator.clipboard&&navigator.clipboard.writeText(link());toast('Link copied')}
+  else if(a=='sc2'){menuOpen=false;showSc=true;render()}
+  else if(a=='rules'){showRules=!showRules;render()}
+  else if(a=='size'){big=!big;document.body.classList.toggle('lg',big);render()}
+  else if(a=='tolobby'){if(confirm_=='lobby'){confirm_=null;menuOpen=false;G.ph='lobby';push()}else{confirm_='lobby';render()}}
+  else if(a=='quit'){if(confirm_=='quit')leave();else{confirm_='quit';render()}}
   else if(a=='take')send({t:'take'});else if(a=='done')send({t:'done'});
   else if(a=='share'){const u=link();if(navigator.share)navigator.share({title:'Durak',text:'Join my Durak game!',url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);toast('Link copied')}}
-  else if(a=='bot'){if(G.players.length<4){let k=1;while(G.players.some(p=>p.n=='Bot '+k))k++;G.players.push({n:'Bot '+k,bot:true});push()}}
+  else if(a=='bot'){if(G.players.length<4){const free=BOTS.filter(b=>!G.players.some(p=>p.n==b));G.players.push({n:free.length?free[Math.random()*free.length|0]:'Bot '+G.players.length,bot:true});push()}}
   else if(a=='rmbot'){G.players.splice(+t.dataset.i,1);push()}
   else if(a=='start'){if(G.game=='spades'?G.players.length==4:G.players.length>=2){G.ph='game';newGame();push()}}
   else if(a=='again'){newGame();push()}});
