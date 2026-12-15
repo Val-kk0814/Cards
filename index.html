@@ -23,7 +23,7 @@ input{width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--line);
 .home,.lobby{max-width:430px;width:100%;margin:auto;padding:24px}
 .home p{opacity:.8;margin:0}
 .err{background:#7a1f1f;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:14px}
-.err button{padding:4px 10px;border-radius:8px;border:1px solid #fff8;background:none;color:#fff}
+.err.note{background:#1f5a7a}.err button{padding:4px 10px;border-radius:8px;border:1px solid #fff8;background:none;color:#fff}
 .lobby h2{font:700 28px Georgia,serif;margin:0 0 4px}
 .link{padding:12px;border-radius:10px;background:#0004;font-size:13px;word-break:break-all;margin:12px 0 0;-webkit-user-select:text;user-select:text}
 .seat{display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line)}
@@ -118,6 +118,11 @@ const SU={S:'♠',H:'♥',D:'♦',C:'♣'},RK={11:'J',12:'Q',13:'K',14:'A'};
 const rk=c=>parseInt(c),su=c=>c.slice(-1),beats=(d,a,ts)=>su(d)==su(a)?rk(d)>rk(a):su(d)==ts;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}}
 let showSc=false,menuOpen=false,menuFresh=false,showRules=false,big=false,confirm_=null,G=null,peer=null,conn=null,view=null,sel=null,isHost=false,code='',err='',tmr=null,myName=ls('durakName')||'';
+/* Connection settings. If some networks still can't connect, add your own TURN server to this list. */
+const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
+ {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+ {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+const PEER_OPTS={config:{iceServers:ICE,sdpSemantics:'unified-plan'}};
 let TOK=(()=>{try{let t=sessionStorage.getItem('durakTok');if(!t){t=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem('durakTok',t)}return t}catch(e){return Math.random().toString(36).slice(2)}})();
 let rjT=null,rjN=0,wl=null;
 const ID=c=>'durak-'+c,link=()=>location.origin+location.pathname+'#'+code;
@@ -306,14 +311,14 @@ function viewU(i){const P=G.players,L=legalU(i),me=P[i],t=G.turn==i&&!G.hold&&!G
 function rc(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>A[Math.random()*A.length|0]).join('')}
 function readName(){const el=$('#nm');if(el){myName=el.value.trim().slice(0,12)||'Player';ls('durakName',myName)}}
 function host(){readName();code=rc();G=null;startPeer(0)}
-function startPeer(t){peer&&peer.destroy();const pr=peer=new Peer(ID(code));
+function startPeer(t){peer&&peer.destroy();const pr=peer=new Peer(ID(code),PEER_OPTS);
   pr.on('error',e=>{if(pr!==peer)return;
     if(e.type=='unavailable-id'){if(G&&t<20){err='Reconnecting…';render();setTimeout(()=>{if(pr===peer)startPeer(t+1)},2500)}else if(!G){code=rc();startPeer(0)}else{err='Could not restore the game';render()}}
     else if(G&&['network','server-error','socket-error','socket-closed'].includes(e.type)){}
     else{err='Connection problem ('+e.type+')';render()}});
   pr.on('open',()=>{isHost=true;err='';if(!G)G={ph:'lobby',game:'durak',pace:'normal',uo:Object.assign({},UPRE.draw),players:[{n:myName,host:true,tok:TOK}]};
     push();if(G.hold){const g=G.game;setTimeout(()=>{if(!G||!G.hold)return;if(g=='durak')finishRound();else if(g=='spades')resolveTrick();else{dealU();push()}},700)}});
-  pr.on('disconnected',()=>{if(pr===peer)setTimeout(()=>{if(pr===peer&&pr.disconnected&&!pr.destroyed)pr.reconnect()},800)});
+  pr.on('disconnected',()=>{if(pr===peer){if(G){err='Reconnecting…';render()}}if(pr===peer)setTimeout(()=>{if(pr===peer&&pr.disconnected&&!pr.destroyed)pr.reconnect()},800)});
   pr.on('connection',c=>{c.on('data',m=>hostMsg(c,m));
     c.on('close',()=>{if(!G)return;const p=G.players.find(p=>p.conn===c);if(!p)return;p.conn=null;if(G.ph=='lobby')G.players=G.players.filter(x=>x!==p);push()})})}
 function saveHost(){if(isHost&&G)ls('durakSess',JSON.stringify({r:'h',code,name:myName,tok:TOK,t:Date.now(),G},(k,v)=>k=='conn'?undefined:v))}
@@ -327,14 +332,20 @@ function recover(){if(document.visibilityState&&document.visibilityState!='visib
   if(isHost&&peer){if(peer.destroyed)startPeer(0);else if(peer.disconnected)peer.reconnect()}
   else if(!isHost&&code&&view&&!(conn&&conn.open)){rjN=0;rejoin()}}
 /* ---------- CLIENT ---------- */
-function join(c){readName();code=(c||location.hash.slice(1)||code).toUpperCase();conn=null;peer&&peer.destroy();const pr=peer=new Peer();
+function join(c,tr=0){readName();code=(c||location.hash.slice(1)||code).toUpperCase();conn=null;peer&&peer.destroy();const pr=peer=new Peer(undefined,PEER_OPTS);
+  if(!view&&!tr){err='Connecting…';render()}
   const fail=m=>{if(pr!==peer)return;if(view||rjN)rejoin();else{err=m;render()}};
   pr.on('error',e=>{if(pr!==peer)return;
-    if(e.type=='peer-unavailable')fail('Game not found. Ask the host for a fresh link or code.');
-    else if(['network','server-error','socket-error','socket-closed'].includes(e.type))fail('Connection problem ('+e.type+')');
+    if(e.type=='peer-unavailable')fail('Game not found. Check the code, and make sure the host still has the game open.');
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type))fail("Can't reach the matchmaking server ("+e.type+"). Check your internet connection and try again.");
     else{err='Connection problem ('+e.type+')';render()}});
   pr.on('open',()=>{const c=conn=pr.connect(ID(code),{reliable:true});
-    setTimeout(()=>{if(pr===peer&&!(c&&c.open)&&conn===c)fail('Could not reach the host')},12000);
+    const bad=()=>{if(pr!==peer||conn!==c||c.open)return;conn=null;
+      if(tr<2){err='Connecting… (attempt '+(tr+2)+' of 3)';render();join(code,tr+1)}
+      else fail('Found the game but could not connect to the host. One of your networks is probably blocking direct connections. Try switching between Wi-Fi and cellular, then tap Retry.')};
+    setTimeout(bad,20000);
+    c.on('iceStateChanged',st=>{if(st=='failed')bad()});
+    c.on('error',e=>{if(conn===c&&!c.open)bad()});
     c.on('open',()=>c.send({t:'join',n:myName,tok:TOK}));
     c.on('data',m=>{if(m.t=='end')return leave('The host ended the game');
       if(m.t=='v'){view=m.v;err='';sel=null;rjN=0;ls('durakSess',JSON.stringify({r:'c',code,name:myName,tok:TOK,t:Date.now()}))}
@@ -465,7 +476,7 @@ function fan(){const h=$('#hand');if(!h||!h.querySelectorAll)return;const cs=h.q
 addEventListener('resize',()=>fan());
 function render(){const hs=($('#hand')||{}).scrollLeft||0;
   const body=!view?home():view.ph=='lobby'?lobby():game();
-  $('#app').innerHTML=(err?`<div class="err">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body+(view?'<button class="mbtn" data-a="menu" aria-label="Menu">☰</button>':'')+(menuOpen&&view?menu():'');menuFresh=false;if(view&&view.g=='uno')upn=view.pn;if(view)wake();
+  $('#app').innerHTML=(err?`<div class="err${/^(Connecting|Reconnecting|Resuming|Rejoining)/.test(err)?' note':''}">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body+(view?'<button class="mbtn" data-a="menu" aria-label="Menu">☰</button>':'')+(menuOpen&&view?menu():'');menuFresh=false;if(view&&view.g=='uno')upn=view.pn;if(view)wake();
   shown=new Set(view&&view.ph=='game'?(view.g=='spades'?view.trick.map(t=>t.c):view.g=='uno'?[]:view.table.flatMap(t=>t.d?[t.a,t.d]:[t.a])):[]);
   const h=$('#hand');if(h)h.scrollLeft=hs;fan()}
 function pick(c){const v=view;if(!v.legal.includes(c))return;
