@@ -332,12 +332,20 @@ function recover(){if(document.visibilityState&&document.visibilityState!='visib
   if(isHost&&peer){if(peer.destroyed)startPeer(0);else if(peer.disconnected)peer.reconnect()}
   else if(!isHost&&code&&view&&!(conn&&conn.open)){rjN=0;rejoin()}}
 /* ---------- CLIENT ---------- */
+function probe(){const http=fetch('https://0.peerjs.com/',{mode:'no-cors',cache:'no-store'}).then(()=>true,()=>false);
+  const rnd=()=>Math.random().toString(36).slice(2,9),ws=new Promise(res=>{let d=0;const f=v=>{if(!d){d=1;res(v)}};
+    try{const w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id=t'+rnd()+'&token='+rnd());w.onopen=()=>{f(true);try{w.close()}catch(e){}};w.onerror=()=>f(false);w.onclose=()=>f(false);setTimeout(()=>f(false),8000)}catch(e){f(false)}});
+  return Promise.all([http,ws]).then(([h,w])=>({http:h,ws:w}))}
+async function nettest(){err='Testing…';render();const r=await probe();
+  err='Matchmaking server page: '+(r.http?'reachable':'BLOCKED')+'. Live connection: '+(r.ws?'works':'BLOCKED')+'. '+(r.ws?'Your connection looks fine. If joining still fails, tap Retry.':r.http?'Your network or a filter is blocking live connections. Try cellular, or turn off VPN, content blockers and Private Relay.':"Your network can't reach the server at all. Try cellular or turn off VPN and content blockers.");render()}
 function join(c,tr=0){readName();code=(c||location.hash.slice(1)||code).toUpperCase();conn=null;peer&&peer.destroy();const pr=peer=new Peer(undefined,PEER_OPTS);
   if(!view&&!tr){err='Connecting…';render()}
   const fail=m=>{if(pr!==peer)return;if(view||rjN)rejoin();else{err=m;render()}};
   pr.on('error',e=>{if(pr!==peer)return;
     if(e.type=='peer-unavailable')fail('Game not found. Check the code, and make sure the host still has the game open.');
-    else if(['network','server-error','socket-error','socket-closed'].includes(e.type))fail("Can't reach the matchmaking server ("+e.type+"). Check your internet connection and try again.");
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){
+      if(!view&&!rjN&&tr<2){err='Connecting… (attempt '+(tr+2)+' of 3)';render();setTimeout(()=>{if(pr===peer)join(code,tr+1)},1500)}
+      else probe().then(r=>fail(!r.http?"This device can't reach the matchmaking server (0.peerjs.com). A VPN, content blocker, private DNS or router filter is probably blocking it. Turn those off or switch to cellular, then tap Retry.":!r.ws?"Your network is blocking live (WebSocket) connections to the matchmaking server, even though its web page loads. Try cellular, or turn off any VPN, content blocker or Private Relay, then tap Retry.":"Your device can reach the matchmaking server, but it did not accept the connection ("+e.type+"). It may be busy. Wait a minute and tap Retry."))}
     else{err='Connection problem ('+e.type+')';render()}});
   pr.on('open',()=>{const c=conn=pr.connect(ID(code),{reliable:true});
     const bad=()=>{if(pr!==peer||conn!==c||c.open)return;conn=null;
@@ -390,7 +398,7 @@ function toast(t){const d=document.createElement('div');d.id='toast';d.textConte
 function home(){const c=location.hash.slice(1).toUpperCase();
   return`<div class="home"><h1>Card Table</h1><p>Play Durak or Spades with friends. Create a game, then send them the link.</p>
   <input id="nm" placeholder="Your name" maxlength="12" autocomplete="off" value="${esc(myName)}">
-  ${c?`<button class="b pri" data-a="join">Join game ${esc(c)}</button><button class="b" data-a="host">Host a new game instead</button>`:`<button class="b pri" data-a="host">Create game</button><div class="or">or join a friend's game with its code</div><div class="row"><input id="cd" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters"><button class="b pri" data-a="joincode">Join</button></div>`}</div>`}
+  ${c?`<button class="b pri" data-a="join">Join game ${esc(c)}</button><button class="b" data-a="host">Host a new game instead</button>`:`<button class="b pri" data-a="host">Create game</button><div class="or">or join a friend's game with its code</div><div class="row"><input id="cd" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters"><button class="b pri" data-a="joincode">Join</button></div>`}<div style="text-align:center;margin-top:22px"><button class="b sm" data-a="nettest">Test my connection</button></div></div>`}
 function unoOpts(v,h){const o=v.uo,row=(k,l,d)=>`<div class="opt"><span>${l}<small>${d}</small></span><button class="tg ${o[k]?'on':''}" ${h?`data-a="uo" data-k="${k}"`:'disabled'}>${o[k]?'On':'Off'}</button></div>`;
   return`${h?`<div class="pre"><button class="chip" data-a="upre" data-k="classic">Classic</button><button class="chip" data-a="upre" data-k="draw">Draw till match</button><button class="chip" data-a="upre" data-k="house">House rules</button></div>`:''}
   ${row('until','Draw until you can play','Keep drawing one card at a time. Off: draw one, then play it or pass')}${row('stack','Stack +2 and +4','Answer a draw card with another one')}${row('seven','7-0 rule','7 swaps hands with a player, 0 passes everyone\'s hand along')}${row('jump','Jump-in','Play an identical card out of turn')}${row('call','Must call UNO','Forget to press UNO and get caught: draw 2')}${row('points','Play to 500 points','Winner scores the other hands. Off: one round')}
@@ -476,7 +484,7 @@ function fan(){const h=$('#hand');if(!h||!h.querySelectorAll)return;const cs=h.q
 addEventListener('resize',()=>fan());
 function render(){const hs=($('#hand')||{}).scrollLeft||0;
   const body=!view?home():view.ph=='lobby'?lobby():game();
-  $('#app').innerHTML=(err?`<div class="err${/^(Connecting|Reconnecting|Resuming|Rejoining)/.test(err)?' note':''}">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body+(view?'<button class="mbtn" data-a="menu" aria-label="Menu">☰</button>':'')+(menuOpen&&view?menu():'');menuFresh=false;if(view&&view.g=='uno')upn=view.pn;if(view)wake();
+  $('#app').innerHTML=(err?`<div class="err${/^(Connecting|Reconnecting|Resuming|Rejoining|Testing)/.test(err)?' note':''}">${esc(err)}${!isHost&&code?'<button data-a="join">Retry</button>':''}</div>`:'')+body+(view?'<button class="mbtn" data-a="menu" aria-label="Menu">☰</button>':'')+(menuOpen&&view?menu():'');menuFresh=false;if(view&&view.g=='uno')upn=view.pn;if(view)wake();
   shown=new Set(view&&view.ph=='game'?(view.g=='spades'?view.trick.map(t=>t.c):view.g=='uno'?[]:view.table.flatMap(t=>t.d?[t.a,t.d]:[t.a])):[]);
   const h=$('#hand');if(h)h.scrollLeft=hs;fan()}
 function pick(c){const v=view;if(!v.legal.includes(c))return;
@@ -501,7 +509,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
   else if(a=='size'){big=!big;document.body.classList.toggle('lg',big);render()}
   else if(a=='tolobby'){if(confirm_=='lobby'){confirm_=null;menuOpen=false;G.ph='lobby';push()}else{confirm_='lobby';render()}}
   else if(a=='quit'){if(confirm_=='quit')leave();else{confirm_='quit';render()}}
-  else if(a=='udraw')send({t:'draw'});else if(a=='upass')send({t:'pass'});else if(a=='uuno')send({t:'uno'});else if(a=='catch')send({t:'catch'});
+  else if(a=='nettest')nettest();else if(a=='udraw')send({t:'draw'});else if(a=='upass')send({t:'pass'});else if(a=='uuno')send({t:'uno'});else if(a=='catch')send({t:'catch'});
   else if(a=='sw'){if(view.pick==view.me)send({t:'swap',i:+t.dataset.i})}
   else if(a=='ucol'){if(sel)send({t:'play',c:sel,col:t.dataset.k})}
   else if(a=='uo'){const k=t.dataset.k,o=G.uo;if(k=='hand')o.hand=o.hand==7?10:o.hand==10?5:7;else o[k]=!o[k];push()}
